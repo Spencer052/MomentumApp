@@ -1,0 +1,103 @@
+using Azure.AI.OpenAI;
+using Azure.Identity;
+using JournalApp.AIAgent.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+
+// Add services to the container.
+builder.Services.AddScoped<IAgentService, AgentService>();
+
+builder.Services.AddSingleton(sp =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    var endpoint = configuration["Azure:OpenAI:Endpoint"];
+    var apiKey = configuration["Azure:OpenAI:ApiKey"];
+
+    if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(apiKey))
+    {
+        throw new InvalidOperationException("Azure OpenAI endpoint or API key is not configured.");
+    }
+
+    return new OpenAIClient(new Uri(endpoint), new Azure.AzureKeyCredential(apiKey));
+});
+
+builder.Services.AddControllers();
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.MapDefaultEndpoints();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
+
+using Azure.AI.OpenAI;
+using System.Text;
+
+namespace JournalApp.AIAgent.Services;
+
+public class AgentService : IAgentService
+{
+    private readonly OpenAIClient _openAIClient;
+    private readonly IConfiguration _configuration;
+
+    public AgentService(OpenAIClient openAIClient, IConfiguration configuration)
+    {
+        _openAIClient = openAIClient;
+        _configuration = configuration;
+    }
+
+    public async Task<string> GetPrompt(List<string> history)
+    {
+        var systemPrompt = """
+            You are an AI assistant for the Momentum journaling app. 
+            Your role is to provide a single, thought-provoking, and personalized journal prompt to the user.
+            Analyze the user's past journal entries to understand their recent thoughts, feelings, and activities.
+            Based on this analysis, create a new, relevant prompt that encourages reflection or exploration of new ideas.
+            Do not ask a question you have already asked.
+            The prompt should be a single sentence.
+            """;
+
+        var deploymentName = _configuration["Azure:OpenAI:DeploymentName"];
+
+        if (string.IsNullOrEmpty(deploymentName))
+        {
+            throw new InvalidOperationException("Azure OpenAI deployment name is not configured.");
+        }
+
+        var chatCompletionsOptions = new ChatCompletionsOptions()
+        {
+            DeploymentName = deploymentName,
+            Messages =
+            {
+                new ChatRequestSystemMessage(systemPrompt),
+            },
+            MaxTokens = 100,
+            Temperature = 0.7f,
+        };
+
+        foreach (var entry in history)
+        {
+            chatCompletionsOptions.Messages.Add(new ChatRequestUserMessage(entry));
+        }
+
+        var response = await _openAIClient.GetChatCompletionsAsync(chatCompletionsOptions);
+        var generatedPrompt = response.Value.Choices[0].Message.Content;
+
+        return generatedPrompt;
+    }
+}

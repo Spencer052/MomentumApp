@@ -1,0 +1,53 @@
+﻿@using System.Net.Http
+@using System.Net.Http.Json
+@using JournalApp.Shared
+@using JournalApp.Shared.Data
+@using JournalApp.Shared.Models
+@using JournalApp.Web
+@using JournalApp.Web.Components
+@using JournalApp.Shared
+@using JournalApp.Shared.Models
+@using JournalApp.Shared.Data
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using Microsoft.AspNetCore.OutputCaching
+@using Microsoft.JSInterop
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+<div class="@Class">
+@if (currentPrompt is not null)
+{
+    <p class="prompt-text">@currentPrompt.Text</p>
+}
+else
+{
+    <p>Loading your prompt...</p>
+}
+</div>
+
+@code {
+    [Parameter]
+    public string? Class { get; set; }
+    private Prompt? currentPrompt;
+
+    protected override void OnInitialized()
+    {
+        // Get current day of the year
+        var seed = DateTime.Today.GetHashCode();
+        var random = new Random(seed);
+
+        // Assuming PromptRepository.GetAllPrompts() exists to get all prompts
+        var allPrompts = PromptRepository.GetAllPrompts();
+        if (allPrompts.Any())
+        {
+            var randomIndex = random.Next(0, allPrompts.Count);
+            currentPrompt = allPrompts[randomIndex];
+        } else
+        {
+            currentPrompt = new Prompt { Text = "What's on your mind today?" };
+        }
+    }
+}
+

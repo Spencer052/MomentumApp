@@ -1,0 +1,79 @@
+﻿@page "/calendar"
+
+<PageTitle>Calendar</PageTitle>
+
+<div class="calendar-container">
+    <h2>@CurrentMonthName @CurrentYear</h2>
+    <table class="calendar-table">
+        <thead>
+            <tr>
+                @foreach (var dayName in DayNames)
+                {
+                    <th>@dayName</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var week in CalendarWeeks)
+            {
+                <tr>
+                    @foreach (var day in week)
+                    {
+                        <td class="calendar-cell @(day.HasValue ? "" : "empty-cell")">
+                            @if (day.HasValue)
+                            {
+                                <span>@day.Value.Day</span>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private DateTime Today = DateTime.Today;
+    private int CurrentYear => Today.Year;
+    private int CurrentMonth => Today.Month;
+    private string CurrentMonthName => Today.ToString("MMMM");
+    private string[] DayNames = new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+
+    // List of weeks, each week is a list of nullable DateTime (null for empty cells)
+    private List<List<DateTime?>> CalendarWeeks = new();
+
+    protected override void OnInitialized()
+    {
+        BuildCalendar();
+    }
+
+    private void BuildCalendar()
+    {
+        CalendarWeeks.Clear();
+        var firstOfMonth = new DateTime(CurrentYear, CurrentMonth, 1);
+        var daysInMonth = DateTime.DaysInMonth(CurrentYear, CurrentMonth);
+        var firstDayOfWeek = (int)firstOfMonth.DayOfWeek;
+
+        var week = new List<DateTime?>();
+        // Fill initial empty cells
+        for (int i = 0; i < firstDayOfWeek; i++)
+            week.Add(null);
+
+        for (int day = 1; day <= daysInMonth; day++)
+        {
+            week.Add(new DateTime(CurrentYear, CurrentMonth, day));
+            if (week.Count == 7)
+            {
+                CalendarWeeks.Add(week);
+                week = new List<DateTime?>();
+            }
+        }
+        // Fill trailing empty cells
+        if (week.Count > 0)
+        {
+            while (week.Count < 7)
+                week.Add(null);
+            CalendarWeeks.Add(week);
+        }
+    }
+}

@@ -1,0 +1,94 @@
+﻿@using Microsoft.AspNetCore.Components.Forms
+
+@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>Momentum</PageTitle>
+
+<div class="center-content">
+    <h1 class="h1">MOMEMTUM</h1>
+    <p>Your Two Minute Daily Journal</p>
+    <DailyPrompt />
+    @if (!Submitted)
+    {
+        <TimerOverlay @ref="timerRef" OnTimerComplete="AutoSubmit" />
+    }
+
+    @if (!Submitted)
+    {
+        <InputTextArea @bind-Value="JournalEntry"
+                       class="journal-textbox"
+                       placeholder="Start typing..."
+                       @oninput="HandleInput" />
+
+        <button class="btn btn-primary" @onclick="OnSubmitAsync">Submit</button>
+    }
+    else
+    {
+        <div>
+            <span class="success-inline">Submission Successful. See you again Tomorrow</span>
+            <div class="mood-selector">
+                <span>Select your mood:</span>
+                <div class="mood-selector-buttons">
+                @foreach (var mood in Moods)
+                {
+                    <button class="mood-btn" @onclick="() => SelectMood(mood)">
+                        @mood.Emoji
+                    </button>
+                }
+                </div>
+            </div>
+            @if (SelectedMood is not null)
+            {
+                <div class="selected-mood">You selected: @SelectedMood.Name @SelectedMood.Emoji</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string JournalEntry { get; set; } = string.Empty;
+    private bool Submitted = false;
+    private bool TimerStarted = false;
+    private TimerOverlay? timerRef;
+
+    private List<MoodOption> Moods = new()
+    {
+        new MoodOption("🤩", "Amazing"),
+        new MoodOption("😊", "Good"),
+        new MoodOption("😐", "Okay"),
+        new MoodOption("😔", "Tough"),
+        new MoodOption("😢", "Difficult")
+    };
+
+    private MoodOption? SelectedMood;
+
+    private async Task OnSubmitAsync()
+    {
+        Submitted = true;
+    }
+
+    private async Task AutoSubmit()
+    {
+        if (!Submitted)
+        {
+            await OnSubmitAsync();
+        }
+    }
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        if (!TimerStarted)
+        {
+            timerRef?.StartTimer();
+            TimerStarted = true;
+        }
+    }
+
+    private void SelectMood(MoodOption mood)
+    {
+        SelectedMood = mood;
+    }
+
+    public record MoodOption(string Emoji, string Name);
+}
